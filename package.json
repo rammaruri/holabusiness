@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:setup": "tsx scripts/init-db.ts"
+    "db:setup": "tsx scripts/init-db.ts",
+    "test:convex": "vitest run",
+    "test:e2e": "playwright test",
+    "test:all": "npx tsc --noEmit && npm run test:convex && npm run test:e2e && npm run build"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",
@@ -27,14 +30,18 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "convex-test": "^0.0.75",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }

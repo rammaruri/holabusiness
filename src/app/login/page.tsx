@@ -19,7 +19,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const router = useRouter();
-  const { signInWithCredentials } = useAuth();
+  const { signInWithCredentials, isCloudSyncing } = useAuth();
   const [authError, setAuthError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -137,9 +137,10 @@ export default function LoginPage() {
 
           <Button
             type="submit"
-            className="w-full h-[40px] rounded-[8px] bg-[#4361ee] hover:bg-[#3451d1] text-white font-medium text-[13px] shadow-[0_2px_6px_rgba(67,97,238,0.25)] gap-2"
+            disabled={isCloudSyncing}
+            className="w-full h-[40px] rounded-[8px] bg-[#4361ee] hover:bg-[#3451d1] text-white font-medium text-[13px] shadow-[0_2px_6px_rgba(67,97,238,0.25)] gap-2 disabled:opacity-60"
           >
-            <span>Sign In to Workspace</span>
+            <span>{isCloudSyncing ? 'Connecting to workspace...' : 'Sign In to Workspace'}</span>
             <ArrowRight className="h-4 w-4" />
           </Button>
         </form>

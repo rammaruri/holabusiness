@@ -71,8 +71,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [envBadge, setEnvBadge] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     if (typeof window !== 'undefined') {
       const host = window.location.hostname;
       if (host.includes('staging') || process.env.NEXT_PUBLIC_APP_ENV === 'staging') {
@@ -188,10 +190,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Redirect to /login if signed out (unless already on /login)
   useEffect(() => {
-    if (!isAuthenticated && pathname !== '/login') {
+    if (mounted && !isAuthenticated && pathname !== '/login') {
       router.push('/login');
     }
-  }, [isAuthenticated, pathname, router]);
+  }, [mounted, isAuthenticated, pathname, router]);
 
   // Global Cmd+K / Ctrl+K shortcut
   useEffect(() => {
@@ -310,12 +312,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  if (!isAuthenticated) {
+  if (!mounted || !isAuthenticated) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#f5f6fa]">
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 rounded-full border-2 border-[#4361ee] border-t-transparent animate-spin" />
-          <p className="text-[13px] text-zinc-500 font-medium">Redirecting to login...</p>
+          <p className="text-[13px] text-zinc-500 font-medium">
+            {mounted ? 'Redirecting to login...' : 'Loading workspace...'}
+          </p>
         </div>
       </div>
     );
