@@ -237,10 +237,10 @@ export const createProjectWithDetails = mutation({
     await ctx.db.insert('projects', project);
     await ctx.db.insert('requirements', requirement);
 
-    // Grant access to all non-client users
+    // Grant access only to Admins/PMs and the project creator (never auto-assign Employees)
     const allUsers = await ctx.db.query('users').collect();
     for (const u of allUsers) {
-      if (u.role !== 'client') {
+      if (u.role === 'admin' || u.role === 'pm' || u.id === project.created_by) {
         const mem = await ctx.db
           .query('memberships')
           .withIndex('by_user_id', (q) => q.eq('user_id', u.id))
