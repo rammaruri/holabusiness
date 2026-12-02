@@ -104,19 +104,7 @@ test.describe('Multi-User RBAC, Live Convex Sync & Persistence', () => {
       await adminPage.getByRole('button', { name: /New Task/i }).click();
       const taskTitle = `E2E Task ${suffix}`;
       await adminPage.getByPlaceholder(/Configure Stripe Webhook Handler/i).fill(taskTitle);
-      await adminPage.locator('select[name="assignee_id"], select').filter({ hasText: empName }).first().selectOption({ label: empName }).catch(async () => {
-        // Fallback: select by option containing empName
-        const selects = adminPage.locator('form select');
-        const count = await selects.count();
-        for (let i = 0; i < count; i++) {
-          const text = await selects.nth(i).textContent();
-          if (text?.includes(empName)) {
-            const optVal = await selects.nth(i).locator('option', { hasText: empName }).getAttribute('value');
-            if (optVal) await selects.nth(i).selectOption(optVal);
-            break;
-          }
-        }
-      });
+      await adminPage.locator('form select').filter({ hasText: empName }).first().selectOption({ label: empName });
       await adminPage.getByRole('button', { name: /Add Task/i }).click();
 
       await expect(adminPage.getByText(taskTitle)).toBeVisible();
