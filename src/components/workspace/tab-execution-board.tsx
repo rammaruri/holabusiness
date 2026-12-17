@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -130,6 +130,38 @@ export function TabExecutionBoard({ project }: { project: Project }) {
   const [historyDateFilter, setHistoryDateFilter] = useState<string>('');
   const [inlineAddCol, setInlineAddCol] = useState<TaskStatus | null>(null);
   const [inlineTitle, setInlineTitle] = useState<string>('');
+
+  // Trello-style grab-to-pan horizontal scrolling on empty board space
+  const boardScrollRef = useRef<HTMLDivElement | null>(null);
+  const [isPanning, setIsPanning] = useState(false);
+  const panStartRef = useRef<{ x: number; scrollLeft: number } | null>(null);
+
+  const handleBoardMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (
+      target.closest(
+        '[data-task-card="true"], button, input, textarea, select, a, label'
+      )
+    ) {
+      return;
+    }
+    const el = boardScrollRef.current;
+    if (!el) return;
+    panStartRef.current = { x: e.clientX, scrollLeft: el.scrollLeft };
+    setIsPanning(true);
+  };
+
+  const handleBoardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isPanning || !panStartRef.current || !boardScrollRef.current) return;
+    const dx = e.clientX - panStartRef.current.x;
+    boardScrollRef.current.scrollLeft = panStartRef.current.scrollLeft - dx;
+  };
+
+  const stopPanning = () => {
+    if (isPanning) setIsPanning(false);
+    panStartRef.current = null;
+  };
 
   // Close 3-dot menu when clicking anywhere outside
   useEffect(() => {
@@ -643,7 +675,17 @@ export function TabExecutionBoard({ project }: { project: Project }) {
 
       {/* Main Content Area: Kanban | List | History */}
       {viewMode === 'kanban' ? (
-        <div className="flex gap-3.5 overflow-x-auto pb-4 items-start">
+        <div
+          ref={boardScrollRef}
+          onMouseDown={handleBoardMouseDown}
+          onMouseMove={handleBoardMouseMove}
+          onMouseUp={stopPanning}
+          onMouseLeave={stopPanning}
+          className={cn(
+            'flex gap-3.5 overflow-x-auto pb-4 items-start select-none',
+            isPanning ? 'cursor-grabbing' : 'cursor-grab'
+          )}
+        >
           {visibleColumns.map((col) => {
             const allColTasks = filteredTasks.filter((t) => t.status === col);
             const colTasks =
@@ -744,6 +786,7 @@ export function TabExecutionBoard({ project }: { project: Project }) {
                     return (
                       <div
                         key={task.id}
+                        data-task-card="true"
                         draggable={canDragAndMove}
                         onClick={() => {
                           if (isTaskOwner) openEditTaskModal(task);

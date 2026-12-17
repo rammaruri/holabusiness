@@ -3,19 +3,27 @@
 import React, { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
+  Check,
   ChevronDown,
+  Copy,
+  Database,
+  ExternalLink,
   FileCheck,
   FileSpreadsheet,
   FileText,
   FolderArchive,
   FolderKanban,
+  GitBranch,
+  Globe,
   History,
   Kanban,
   KeyRound,
   Lock,
   MessageCircle,
   MessageSquare,
+  Pencil,
   RotateCcw,
+  Server,
   ShieldAlert,
   Users,
 } from 'lucide-react';
@@ -23,6 +31,8 @@ import { useAuth } from '@/components/providers/app-providers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { TabAssetRepository } from '@/components/workspace/tab-asset-repository';
 import { TabAuditTimeline } from '@/components/workspace/tab-audit-timeline';
 import { TabClientTalk } from '@/components/workspace/tab-client-talk';
@@ -55,10 +65,23 @@ type WorkspaceTab =
 export default function ProjectWorkspacePage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const { accessibleProjects, currentUser, permissions, renewals, updateProjectStatus } = useAuth();
+  const { accessibleProjects, currentUser, permissions, renewals, updateProjectStatus, updateProjectInfra } = useAuth();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(() =>
     currentUser.role === 'admin' ? 'overview' : 'board'
   );
+  const [infraModalOpen, setInfraModalOpen] = useState(false);
+  const [copiedLinkKey, setCopiedLinkKey] = useState<string | null>(null);
+  const [infraForm, setInfraForm] = useState({
+    live_url: '',
+    staging_url: '',
+    repo_url: '',
+    db_dashboard_url: '',
+    domain_registrar: '',
+    hosting_provider: '',
+    database_provider: '',
+    staging_db_name: '',
+    prod_db_name: '',
+  });
 
   const project = accessibleProjects.find(
     (p) =>
@@ -176,6 +199,54 @@ export default function ProjectWorkspacePage() {
 
   const simpleStatus = getProjectSimpleStatus(project);
 
+  const openInfraModal = () => {
+    setInfraForm({
+      live_url: project.live_url || '',
+      staging_url: project.staging_url || '',
+      repo_url: project.repo_url || '',
+      db_dashboard_url: project.db_dashboard_url || '',
+      domain_registrar: project.domain_registrar || '',
+      hosting_provider: project.hosting_provider || '',
+      database_provider: project.database_provider || '',
+      staging_db_name: project.staging_db_name || '',
+      prod_db_name: project.prod_db_name || '',
+    });
+    setInfraModalOpen(true);
+  };
+
+  const handleSaveInfra = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateProjectInfra(project.id, infraForm);
+    setInfraModalOpen(false);
+  };
+
+  const copyLink = async (key: string, url: string) => {
+    await navigator.clipboard.writeText(url);
+    setCopiedLinkKey(key);
+    setTimeout(() => setCopiedLinkKey(null), 1500);
+  };
+
+  const pinnedLinks = [
+    { key: 'live', label: 'Live Site', url: project.live_url, dot: 'bg-emerald-500', icon: Globe },
+    { key: 'staging', label: 'Staging', url: project.staging_url, dot: 'bg-amber-500', icon: Globe },
+    { key: 'repo', label: 'GitHub Repo', url: project.repo_url, dot: 'bg-zinc-600', icon: GitBranch },
+    {
+      key: 'db',
+      label: 'DB Dashboard',
+      url: currentUser.role === 'admin' ? project.db_dashboard_url : null,
+      dot: 'bg-blue-500',
+      icon: Database,
+    },
+  ].filter((item) => Boolean(item.url));
+
+  const hasInfraSummary = Boolean(
+    project.domain_registrar ||
+      project.hosting_provider ||
+      project.database_provider ||
+      project.staging_db_name ||
+      project.prod_db_name
+  );
+
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1500px] space-y-5">
       {/* Project Header */}
@@ -198,7 +269,7 @@ export default function ProjectWorkspacePage() {
                     )
                   }
                   className={cn(
-                    'h-6 rounded-full border px-2.5 pr-6 text-xs font-semibold cursor-pointer transition-colors appearance-none focus:outline-none focus:ring-1 focus:ring-zinc-900',
+                    'h-6 rounded-full border px-2.5 pr-6 text-xs font-semibold cursor-pointer transition-colors appearance-none !bg-none focus:outline-none focus:ring-1 focus:ring-zinc-900',
                     simpleStatus === 'Active'
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                       : simpleStatus === 'Inactive'
@@ -247,6 +318,102 @@ export default function ProjectWorkspacePage() {
         </div>
       </div>
 
+      {/* Pinned Project Links & Infrastructure Blueprint */}
+      {(pinnedLinks.length > 0 || hasInfraSummary || currentUser.role === 'admin') && (
+        <div className="rounded-xl border border-zinc-200/90 bg-white px-3.5 py-2.5 shadow-2xs space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {pinnedLinks.length > 0 ? (
+                pinnedLinks.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.key}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 py-1 text-xs"
+                    >
+                      <span className={cn('h-1.5 w-1.5 rounded-full', item.dot)} />
+                      <Icon className="h-3.5 w-3.5 text-zinc-500" />
+                      <span className="font-semibold text-zinc-700">{item.label}:</span>
+                      <a
+                        href={item.url!}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-blue-600 hover:underline max-w-[200px] truncate inline-flex items-center gap-1"
+                      >
+                        <span className="truncate">{item.url!.replace(/^https?:\/\//, '')}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => copyLink(item.key, item.url!)}
+                        className="ml-0.5 text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                        title={`Copy ${item.label} URL`}
+                      >
+                        {copiedLinkKey === item.key ? (
+                          <Check className="h-3 w-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                      </button>
+                    </div>
+                  );
+                })
+              ) : (
+                <span className="text-xs text-zinc-500">
+                  No project links saved yet — pin your <strong>Live</strong>, <strong>Staging</strong>, <strong>Repo</strong> &amp; <strong>DB</strong> links here so they&apos;re never lost in chat.
+                </span>
+              )}
+            </div>
+
+            {currentUser.role === 'admin' && !project.is_archived && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={openInfraModal}
+                className="h-7 px-2.5 text-[11.5px] gap-1 shrink-0"
+              >
+                <Pencil className="h-3 w-3" />
+                {pinnedLinks.length > 0 || hasInfraSummary ? 'Edit Links & Stack' : 'Add Links & Stack'}
+              </Button>
+            )}
+          </div>
+
+          {currentUser.role === 'admin' && hasInfraSummary && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-zinc-100 pt-1.5 text-[11px] text-zinc-600">
+              {project.domain_registrar && (
+                <span className="inline-flex items-center gap-1">
+                  <Globe className="h-3 w-3 text-blue-600" />
+                  Domain: <strong className="text-zinc-800">{project.domain_registrar}</strong>
+                </span>
+              )}
+              {project.hosting_provider && (
+                <span className="inline-flex items-center gap-1">
+                  <Server className="h-3 w-3 text-amber-600" />
+                  Host: <strong className="text-zinc-800">{project.hosting_provider}</strong>
+                </span>
+              )}
+              {(project.database_provider || project.staging_db_name || project.prod_db_name) && (
+                <span className="inline-flex items-center gap-1">
+                  <Database className="h-3 w-3 text-emerald-600" />
+                  DB: <strong className="text-zinc-800">{project.database_provider || 'Configured'}</strong>
+                  {project.staging_db_name && (
+                    <span className="rounded bg-amber-50 border border-amber-200 px-1.5 py-0.2 text-[10px] text-amber-800">
+                      Staging: {project.staging_db_name}
+                    </span>
+                  )}
+                  {project.prod_db_name && (
+                    <span className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 text-[10px] text-emerald-800">
+                      Prod: {project.prod_db_name}
+                    </span>
+                  )}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Navigation Tab Bar (Segmented Control Pill Container) */}
       <div className="flex items-center gap-1 overflow-x-auto bg-[#f3f4f6] p-[3px] rounded-[9px] w-fit max-w-full">
         {tabs.map((tab) => {
@@ -289,6 +456,133 @@ export default function ProjectWorkspacePage() {
         {resolvedTab === 'renewals' && <TabRenewals project={project} />}
         {resolvedTab === 'board' && <TabExecutionBoard project={project} />}
       </div>
+
+      {/* Modal: Edit Project Links & Infrastructure Stack */}
+      <Modal
+        isOpen={infraModalOpen}
+        onClose={() => setInfraModalOpen(false)}
+        title="Project Links & Infrastructure Blueprint"
+        maxWidth="max-w-[580px]"
+      >
+        <form onSubmit={handleSaveInfra} className="space-y-3.5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-zinc-700 mb-1">
+                Live Production URL
+              </label>
+              <Input
+                type="url"
+                placeholder="https://holabusiness.in"
+                value={infraForm.live_url}
+                onChange={(e) => setInfraForm((f) => ({ ...f, live_url: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-700 mb-1">
+                Staging / Preview URL
+              </label>
+              <Input
+                type="url"
+                placeholder="https://staging--holabusiness.netlify.app"
+                value={infraForm.staging_url}
+                onChange={(e) => setInfraForm((f) => ({ ...f, staging_url: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-700 mb-1">
+                GitHub Repository URL
+              </label>
+              <Input
+                type="url"
+                placeholder="https://github.com/org/repo"
+                value={infraForm.repo_url}
+                onChange={(e) => setInfraForm((f) => ({ ...f, repo_url: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-700 mb-1">
+                Database Dashboard URL
+              </label>
+              <Input
+                type="url"
+                placeholder="https://dashboard.convex.dev/..."
+                value={infraForm.db_dashboard_url}
+                onChange={(e) => setInfraForm((f) => ({ ...f, db_dashboard_url: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <div className="border-t border-zinc-100 pt-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
+              Where It&apos;s Bought &amp; Hosted
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  Domain Registrar
+                </label>
+                <Input
+                  placeholder="e.g. Hostinger"
+                  value={infraForm.domain_registrar}
+                  onChange={(e) => setInfraForm((f) => ({ ...f, domain_registrar: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  Hosting Provider
+                </label>
+                <Input
+                  placeholder="e.g. Cloudflare / Netlify"
+                  value={infraForm.hosting_provider}
+                  onChange={(e) => setInfraForm((f) => ({ ...f, hosting_provider: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  Database Provider
+                </label>
+                <Input
+                  placeholder="e.g. Convex / Supabase"
+                  value={infraForm.database_provider}
+                  onChange={(e) => setInfraForm((f) => ({ ...f, database_provider: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 mt-3">
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  Staging DB Name / ID
+                </label>
+                <Input
+                  placeholder="e.g. elegant-wolf-38"
+                  value={infraForm.staging_db_name}
+                  onChange={(e) => setInfraForm((f) => ({ ...f, staging_db_name: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  Production DB Name / ID
+                </label>
+                <Input
+                  placeholder="e.g. silent-fennec-831"
+                  value={infraForm.prod_db_name}
+                  onChange={(e) => setInfraForm((f) => ({ ...f, prod_db_name: e.target.value }))}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => setInfraModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">
+              Save Links &amp; Stack
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

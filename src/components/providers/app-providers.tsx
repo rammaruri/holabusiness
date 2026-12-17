@@ -21,6 +21,7 @@ import type {
   ClientTalkRecord,
   CreateClientTalkInput,
   CredentialCategory,
+  CredentialEnvironment,
   DeliverableItem,
   MeetingOutcome,
   Project,
@@ -164,6 +165,8 @@ export interface AddCredentialInput {
   project_id: string;
   service_name: string;
   category?: CredentialCategory;
+  environment?: CredentialEnvironment;
+  provider?: string;
   login_url?: string;
   username: string;
   plaintext_secret: string;
@@ -175,10 +178,24 @@ export interface UpdateCredentialInput {
   credential_id: string;
   service_name: string;
   category?: CredentialCategory;
+  environment?: CredentialEnvironment;
+  provider?: string;
   login_url?: string;
   username: string;
   plaintext_secret?: string;
   notes?: string;
+}
+
+export interface UpdateProjectInfraInput {
+  live_url?: string | null;
+  staging_url?: string | null;
+  repo_url?: string | null;
+  db_dashboard_url?: string | null;
+  domain_registrar?: string | null;
+  hosting_provider?: string | null;
+  database_provider?: string | null;
+  staging_db_name?: string | null;
+  prod_db_name?: string | null;
 }
 
 export interface UploadDocumentInput {
@@ -254,6 +271,7 @@ interface AuthContextValue {
   deleteProposal: (proposalId: string) => void;
   recordProposalOutcome: (input: RecordProposalOutcomeInput) => void;
   updateProjectStatus: (projectId: string, status: ProjectStatus) => void;
+  updateProjectInfra: (projectId: string, updates: UpdateProjectInfraInput) => void;
   deleteProject: (projectId: string) => void;
   reopenDraftProject: (
     projectId: string,
@@ -1421,6 +1439,36 @@ function AppProvidersInner({ children }: { children: React.ReactNode }) {
     [currentUser.role, projects, patchProjectMut, appendLog]
   );
 
+  const updateProjectInfra = useCallback(
+    (projectId: string, updates: UpdateProjectInfraInput) => {
+      const now = new Date().toISOString();
+      patchProjectMut({
+        projectId,
+        patch: {
+          live_url: updates.live_url?.trim() || null,
+          staging_url: updates.staging_url?.trim() || null,
+          repo_url: updates.repo_url?.trim() || null,
+          db_dashboard_url: updates.db_dashboard_url?.trim() || null,
+          domain_registrar: updates.domain_registrar?.trim() || null,
+          hosting_provider: updates.hosting_provider?.trim() || null,
+          database_provider: updates.database_provider?.trim() || null,
+          staging_db_name: updates.staging_db_name?.trim() || null,
+          prod_db_name: updates.prod_db_name?.trim() || null,
+          updated_at: now,
+        },
+      }).catch((e) => console.warn('Project infra update error:', e));
+
+      appendLog(
+        projectId,
+        'SCOPE_UPDATED',
+        'project',
+        projectId,
+        'Updated project links & infrastructure blueprint'
+      );
+    },
+    [patchProjectMut, appendLog]
+  );
+
   const deleteProject = useCallback(
     (projectId: string) => {
       deleteProjectCascadeMut({ projectId }).catch((e) =>
@@ -1700,6 +1748,8 @@ function AppProvidersInner({ children }: { children: React.ReactNode }) {
         project_id: input.project_id,
         service_name: input.service_name.trim(),
         category: input.category || 'Other',
+        environment: input.environment || 'Shared',
+        provider: input.provider?.trim() || null,
         login_url: input.login_url?.trim() || null,
         username: input.username.trim(),
         encrypted_secret,
@@ -1796,6 +1846,8 @@ function AppProvidersInner({ children }: { children: React.ReactNode }) {
         patch: {
           service_name: input.service_name.trim(),
           category: input.category || existing.category || 'Other',
+          environment: input.environment || existing.environment || 'Shared',
+          provider: input.provider !== undefined ? (input.provider?.trim() || null) : existing.provider,
           login_url: input.login_url?.trim() || null,
           username: input.username.trim(),
           encrypted_secret,
@@ -2383,6 +2435,7 @@ function AppProvidersInner({ children }: { children: React.ReactNode }) {
     deleteProposal,
     recordProposalOutcome,
     updateProjectStatus,
+    updateProjectInfra,
     deleteProject,
     reopenDraftProject,
     uploadDocument,

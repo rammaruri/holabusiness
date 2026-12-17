@@ -244,6 +244,16 @@ export interface Project {
   draft_reason?: string | null;
   draft_source_stage?: 'meeting' | 'proposal' | 'manual';
   remainder_next_date?: string | null;
+  // Project Links & Infrastructure Blueprint
+  live_url?: string | null;
+  staging_url?: string | null;
+  repo_url?: string | null;
+  db_dashboard_url?: string | null;
+  domain_registrar?: string | null;
+  hosting_provider?: string | null;
+  database_provider?: string | null;
+  staging_db_name?: string | null;
+  prod_db_name?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -319,17 +329,23 @@ export interface UpdateAssetInput {
 export type CredentialCategory =
   | 'Domain'
   | 'Hosting'
+  | 'Database'
   | 'Cloud'
   | 'Email'
+  | 'API Key / Token'
   | 'Social Media'
   | 'Payment Gateway'
   | 'Other';
+
+export type CredentialEnvironment = 'Production' | 'Staging' | 'Shared';
 
 export interface ProjectCredential {
   id: string;
   project_id: string;
   service_name: string;
   category?: CredentialCategory | null;
+  environment?: CredentialEnvironment | null;
+  provider?: string | null;
   login_url?: string | null;
   username: string;
   encrypted_secret: string;
