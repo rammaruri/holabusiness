@@ -608,9 +608,6 @@ export function TabCredentialVault({ project }: { project: Project }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="rounded-md bg-zinc-900 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        {group.step}
-                      </span>
                       <h3 className="text-xs font-bold text-zinc-900">{group.title}</h3>
                       <span className="text-[11px] text-zinc-500">
                         ({groupCreds.length})
